@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Without an explicit rootDir, tsc infers it from the widest include (which
+    // covers prisma/ and prisma.config.ts) and emits dist/src/main.js.
+    "rootDir": "./src",
+    // Keep the incremental cache inside dist, so deleting dist genuinely
+    // invalidates it — otherwise tsc "succeeds" without emitting anything.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  "exclude": [
+    "node_modules",
+    "test",
+    "dist",
+    "coverage",
+    "src/common/testing/**",
+    "**/*.spec.ts",
+    "**/*.e2e-spec.ts"
+  ]
+}

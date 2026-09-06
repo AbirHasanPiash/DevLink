@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+.git
+.github
+**/.next
+**/dist
+**/coverage
+**/.turbo
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+docs
+*.md
+!README.md
+.docker-data
+apps/api/src/generated

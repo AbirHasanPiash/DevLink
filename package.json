@@ -1,0 +1,41 @@
+{
+  "name": "devlink",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DevLink \u2014 a developer community platform (NestJS + Next.js + PostgreSQL).",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "postinstall": "pnpm --filter @devlink/contracts build",
+    "setup": "node scripts/setup.mjs",
+    "dev": "pnpm --filter @devlink/contracts build && concurrently -k -n api,web -c magenta,cyan \"pnpm dev:api\" \"pnpm dev:web\"",
+    "dev:api": "pnpm --filter @devlink/api dev",
+    "dev:web": "pnpm --filter @devlink/web dev",
+    "build": "pnpm --filter @devlink/contracts build && pnpm --filter @devlink/api build && pnpm --filter @devlink/web build",
+    "start": "concurrently -k -n api,web -c magenta,cyan \"pnpm --filter @devlink/api start:prod\" \"pnpm --filter @devlink/web start\"",
+    "test": "pnpm --filter @devlink/api test && pnpm --filter @devlink/web test",
+    "test:api": "pnpm --filter @devlink/api test",
+    "test:e2e": "pnpm --filter @devlink/api test:e2e",
+    "test:cov": "pnpm --filter @devlink/api test:cov",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yml,yaml}\"",
+    "typecheck": "pnpm -r typecheck",
+    "db:up": "docker compose up -d db && node scripts/wait-for-db.mjs",
+    "db:down": "docker compose down",
+    "db:reset": "pnpm --filter @devlink/api db:reset",
+    "db:migrate": "pnpm --filter @devlink/api db:migrate",
+    "db:deploy": "pnpm --filter @devlink/api db:deploy",
+    "db:seed": "pnpm --filter @devlink/api db:seed",
+    "db:studio": "pnpm --filter @devlink/api db:studio",
+    "openapi": "pnpm --filter @devlink/api openapi"
+  },
+  "devDependencies": {
+    "concurrently": "10.0.5",
+    "prettier": "3.9.6",
+    "prettier-plugin-tailwindcss": "0.8.1"
+  }
+}

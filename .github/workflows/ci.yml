@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint · typecheck · test · build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: devlink
+          POSTGRES_PASSWORD: devlink
+          POSTGRES_DB: devlink
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U devlink"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://devlink:devlink@localhost:5433/devlink?schema=public
+      JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations
+        run: pnpm --filter @devlink/api exec prisma migrate deploy
+
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+      # The committed OpenAPI document is the API's public contract; a change
+      # that was not intended should fail the build rather than land quietly.
+      - name: Check the OpenAPI document is current
+        run: |
+          pnpm openapi
+          node scripts/check-openapi.mjs
+          git diff --exit-code docs/openapi.json \
+            || (echo "::error::docs/openapi.json is stale — run \`pnpm openapi\` and commit the result." && exit 1)
+
+      - run: pnpm build

@@ -1,0 +1,76 @@
+# DevLink local infrastructure.
+#
+#   docker compose up -d db            # just PostgreSQL (what `pnpm dev` expects)
+#   docker compose --profile full up   # PostgreSQL + API + Web, fully containerised
+#
+name: devlink
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: devlink-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-devlink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devlink}
+      POSTGRES_DB: ${POSTGRES_DB:-devlink}
+      # Deterministic, case-insensitive-friendly collation for text ordering.
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8'
+    ports:
+      # 5433 on the host by default so DevLink never fights a locally installed
+      # PostgreSQL on 5432. Override with POSTGRES_PORT.
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - devlink-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-devlink} -d ${POSTGRES_DB:-devlink}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  api:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: devlink-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-devlink}:${POSTGRES_PASSWORD:-devlink}@db:5432/${POSTGRES_DB:-devlink}?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-access-secret-change-me-32chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-only-refresh-secret-change-me-32ch}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-localhost}
+    ports:
+      - '4000:4000'
+
+  web:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+    container_name: devlink-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Browser-visible API origin (must be reachable from the host).
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      # Server-side (RSC / middleware) API origin, resolved on the compose network.
+      INTERNAL_API_URL: http://api:4000/api/v1
+    ports:
+      - '3000:3000'
+
+volumes:
+  devlink-pgdata:
+    name: devlink-pgdata

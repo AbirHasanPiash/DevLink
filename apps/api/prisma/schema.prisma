@@ -1,0 +1,307 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// DevLink — data model
+//
+// Design notes that are not obvious from the field list:
+//
+//  • Identifiers are UUID v7. They are still globally unique and unguessable,
+//    but they sort by creation time, so inserts land at the right edge of every
+//    B-tree instead of scattering random pages (far less index bloat than v4).
+//
+//  • Reaction and comment counts are denormalised onto `posts` / `comments`,
+//    together with the derived `score` and `hotScore`. They are written inside
+//    the same transaction as the row that caused the change (see
+//    CountersService), which turns ranking into an indexed `ORDER BY` instead
+//    of an aggregate over every reaction on every read.
+//
+//  • `Reaction` uses two nullable foreign keys rather than a (targetType,
+//    targetId) pair, so the database keeps referential integrity and cascades
+//    deletes. A CHECK constraint (added in the SQL migration) enforces that
+//    exactly one of them is set.
+//
+//  • Full-text search uses a real `tsvector` column kept up to date by a
+//    trigger, indexed with GIN.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  FREELANCE
+  INTERNSHIP
+  OPEN_SOURCE
+}
+
+enum ReactionType {
+  LIKE
+  DISLIKE
+}
+
+/// Why a refresh token stopped being usable. Only ROTATED tokens are eligible
+/// for the replay grace window — a token revoked by logout or by theft
+/// detection is dead immediately.
+enum TokenRevocationReason {
+  ROTATED
+  LOGOUT
+  REUSE_DETECTED
+  SESSION_REVOKED
+}
+
+/// A developer account. `username` is the public handle used in profile URLs.
+model User {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  email            String  @unique @db.VarChar(254)
+  username         String  @unique @db.VarChar(30)
+  name             String  @db.VarChar(80)
+  passwordHash     String  @db.VarChar(255)
+  headline         String? @db.VarChar(120)
+  bio              String? @db.VarChar(600)
+  location         String? @db.VarChar(100)
+  avatarUrl        String? @db.VarChar(2048)
+  websiteUrl       String? @db.VarChar(2048)
+  githubUrl        String? @db.VarChar(2048)
+  linkedinUrl      String? @db.VarChar(2048)
+  twitterUrl       String? @db.VarChar(2048)
+  availableForWork Boolean @default(false)
+
+  /// Denormalised activity counters, maintained transactionally.
+  postCount    Int @default(0)
+  commentCount Int @default(0)
+  /// Sum of `score` across the developer's posts — DevLink's reputation proxy.
+  reputation   Int @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  skills        Skill[]
+  experiences   Experience[]
+  posts         Post[]
+  comments      Comment[]
+  reactions     Reaction[]
+  refreshTokens RefreshToken[]
+
+  @@index([reputation(sort: Desc), id])
+  @@index([createdAt(sort: Desc)])
+  @@map("users")
+}
+
+/// One technology a developer claims, with a self-assessed level.
+model Skill {
+  id                String     @id @default(uuid(7)) @db.Uuid
+  userId            String     @db.Uuid
+  name              String     @db.VarChar(40)
+  level             SkillLevel @default(INTERMEDIATE)
+  yearsOfExperience Int?
+  /// Manual ordering controlled from the profile editor.
+  position          Int        @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// A developer cannot list the same skill twice.
+  @@unique([userId, name])
+  @@index([userId, position])
+  @@index([name])
+  @@map("skills")
+}
+
+/// A role in a developer's history.
+model Experience {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  userId         String         @db.Uuid
+  title          String         @db.VarChar(100)
+  company        String         @db.VarChar(100)
+  employmentType EmploymentType @default(FULL_TIME)
+  location       String?        @db.VarChar(100)
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date
+  isCurrent      Boolean        @default(false)
+  description    String?        @db.VarChar(2000)
+  technologies   String[]       @default([])
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate(sort: Desc)])
+  @@map("experiences")
+}
+
+/// A markdown post. Ranking columns are maintained by CountersService.
+model Post {
+  id             String @id @default(uuid(7)) @db.Uuid
+  authorId       String @db.Uuid
+  title          String @db.VarChar(140)
+  slug           String @unique @db.VarChar(180)
+  body           String
+  /// Plain-text preview derived from the markdown, stored so feeds never parse markdown.
+  excerpt        String @db.VarChar(320)
+  readingMinutes Int    @default(1)
+
+  likeCount    Int   @default(0)
+  dislikeCount Int   @default(0)
+  commentCount Int   @default(0)
+  /// (likes - dislikes) + commentCount * COMMENT_WEIGHT
+  score        Int   @default(0)
+  /// score blended with recency — see packages/contracts/src/ranking.ts
+  hotScore     Float @default(0)
+
+  isEdited  Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  /// Maintained by the `posts_search_vector_trigger` trigger.
+  searchVector Unsupported("tsvector")?
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  reactions Reaction[]
+  tags      PostTag[]
+
+  // One index per feed ordering; each is a covering keyset index.
+  @@index([hotScore(sort: Desc), id(sort: Desc)])
+  @@index([score(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([commentCount(sort: Desc), score(sort: Desc), id(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([searchVector], type: Gin)
+  @@map("posts")
+}
+
+/// A comment, or a reply to one (`parentId`). Soft-deleted so threads keep shape.
+model Comment {
+  id       String @id @default(uuid(7)) @db.Uuid
+  postId   String @db.Uuid
+  authorId String @db.Uuid
+  parentId String? @db.Uuid
+  /// 0 for a top-level comment; capped at MAX_COMMENT_DEPTH on write.
+  depth    Int    @default(0)
+  body     String @db.VarChar(4000)
+
+  likeCount    Int @default(0)
+  dislikeCount Int @default(0)
+  replyCount   Int @default(0)
+  score        Int @default(0)
+
+  isEdited  Boolean   @default(false)
+  /// Set instead of deleting the row, so replies stay reachable.
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?   @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]  @relation("CommentReplies")
+  reactions Reaction[]
+
+  /// Backs the composite foreign key that pins a reply to its parent's post
+  /// (added in the SQL migration) — a reply can never escape to another post.
+  @@unique([postId, id])
+  // Top-level listing ("best" and "new") and reply expansion.
+  @@index([postId, parentId, score(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  @@index([postId, parentId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([parentId, createdAt, id])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@map("comments")
+}
+
+/// A like or dislike on exactly one post OR one comment.
+model Reaction {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @db.Uuid
+  type      ReactionType
+  postId    String?      @db.Uuid
+  commentId String?      @db.Uuid
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  // NULLs are distinct in PostgreSQL, so these two partial-in-practice uniques
+  // give us exactly "one reaction per user per target".
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([postId])
+  @@index([commentId])
+  @@map("reactions")
+}
+
+/// A topic tag. `postCount` is maintained transactionally for the tag directory.
+model Tag {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique @db.VarChar(30)
+  name      String   @db.VarChar(30)
+  postCount Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  posts PostTag[]
+
+  @@index([postCount(sort: Desc), slug])
+  @@map("tags")
+}
+
+/// Explicit join table so tag counts and tag-filtered feeds stay cheap.
+model PostTag {
+  postId String @db.Uuid
+  tagId  String @db.Uuid
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+  @@map("post_tags")
+}
+
+/// One issued refresh token. Rotation + reuse detection live in TokensService.
+model RefreshToken {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  userId String @db.Uuid
+  /// All tokens rotated from one login share a family; theft revokes the family.
+  familyId String @db.Uuid
+  /// SHA-256 of the token. The raw value never touches the database.
+  tokenHash String @unique @db.VarChar(64)
+
+  expiresAt     DateTime               @db.Timestamptz(3)
+  revokedAt     DateTime?              @db.Timestamptz(3)
+  revokedReason TokenRevocationReason?
+  replacedById  String?                @db.Uuid
+
+  userAgent String? @db.VarChar(300)
+  ip        String? @db.VarChar(64)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}

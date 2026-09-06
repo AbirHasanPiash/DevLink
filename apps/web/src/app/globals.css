@@ -1,0 +1,425 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+/* Dark mode is driven by a class on <html>, set by next-themes. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Design tokens
+   
+   Two layers: a raw palette (never used directly in components) and a set of
+   semantic roles that flip between light and dark. Components only ever refer
+   to the semantic names, so re-theming is a single-file change.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@theme {
+  --font-sans:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+
+  /* Brand — a violet that reads as "developer tooling" without being a cliché. */
+  --color-brand-50: oklch(0.97 0.02 293);
+  --color-brand-100: oklch(0.94 0.04 293);
+  --color-brand-200: oklch(0.89 0.07 293);
+  --color-brand-300: oklch(0.81 0.11 293);
+  --color-brand-400: oklch(0.72 0.16 293);
+  --color-brand-500: oklch(0.63 0.2 293);
+  --color-brand-600: oklch(0.55 0.22 293);
+  --color-brand-700: oklch(0.47 0.2 293);
+  --color-brand-800: oklch(0.39 0.16 293);
+  --color-brand-900: oklch(0.32 0.12 293);
+
+  /* Signal colours */
+  --color-flame-400: oklch(0.75 0.16 55);
+  --color-flame-500: oklch(0.68 0.19 45);
+  --color-mint-400: oklch(0.78 0.15 165);
+  --color-mint-500: oklch(0.7 0.16 162);
+  --color-rose-400: oklch(0.7 0.18 15);
+  --color-rose-500: oklch(0.63 0.21 20);
+
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Semantic roles — light theme is the default, dark overrides below. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-hot: var(--hot);
+}
+
+:root {
+  --canvas: oklch(0.985 0.002 285);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(1 0 0);
+  --surface-sunken: oklch(0.965 0.003 285);
+  --hairline: oklch(0.91 0.004 285);
+  --hairline-strong: oklch(0.85 0.006 285);
+  --ink: oklch(0.21 0.01 285);
+  --ink-muted: oklch(0.48 0.012 285);
+  --ink-subtle: oklch(0.62 0.01 285);
+  --accent: oklch(0.55 0.22 293);
+  --accent-hover: oklch(0.48 0.22 293);
+  --accent-ink: oklch(0.99 0 0);
+  --accent-soft: oklch(0.96 0.025 293);
+  --positive: oklch(0.6 0.15 160);
+  --negative: oklch(0.6 0.19 22);
+  --hot: oklch(0.65 0.19 45);
+
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 285 / 0.05), 0 1px 3px oklch(0.2 0.02 285 / 0.04);
+  --shadow-pop:
+    0 10px 15px -3px oklch(0.2 0.02 285 / 0.08), 0 4px 6px -4px oklch(0.2 0.02 285 / 0.05);
+
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: oklch(0.155 0.005 285);
+  --surface: oklch(0.195 0.006 285);
+  --surface-raised: oklch(0.225 0.007 285);
+  --surface-sunken: oklch(0.135 0.005 285);
+  --hairline: oklch(0.28 0.008 285);
+  --hairline-strong: oklch(0.36 0.01 285);
+  --ink: oklch(0.96 0.003 285);
+  --ink-muted: oklch(0.71 0.008 285);
+  --ink-subtle: oklch(0.56 0.008 285);
+  --accent: oklch(0.68 0.18 293);
+  --accent-hover: oklch(0.75 0.17 293);
+  --accent-ink: oklch(0.15 0.02 285);
+  --accent-soft: oklch(0.28 0.06 293);
+  --positive: oklch(0.72 0.15 162);
+  --negative: oklch(0.68 0.18 20);
+  --hot: oklch(0.75 0.16 52);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3), 0 1px 3px oklch(0 0 0 / 0.2);
+  --shadow-pop: 0 10px 15px -3px oklch(0 0 0 / 0.4), 0 4px 6px -4px oklch(0 0 0 / 0.3);
+
+  color-scheme: dark;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Base
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@layer base {
+  * {
+    border-color: var(--hairline);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* A visible, consistent focus ring everywhere — keyboard users are users. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  /* Thin, theme-aware scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--hairline-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--hairline-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Utilities
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding-inline: 1rem;
+  @media (width >= 640px) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* Skeleton shimmer used by every loading state. */
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-sunken);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklch, var(--ink) 6%, transparent),
+      transparent
+    );
+    animation: shimmer 1.6s infinite;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@utility animate-fade-up {
+  animation: fade-up 0.35s var(--ease-out-expo) both;
+}
+
+@utility animate-pop {
+  animation: pop 0.32s var(--ease-spring);
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Markdown rendering
+   Tailwind Typography, retuned for our tokens plus highlight.js colours that
+   work in both themes.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@layer components {
+  .prose-devlink {
+    --tw-prose-body: var(--ink-muted);
+    --tw-prose-headings: var(--ink);
+    --tw-prose-lead: var(--ink-muted);
+    --tw-prose-links: var(--accent);
+    --tw-prose-bold: var(--ink);
+    --tw-prose-counters: var(--ink-subtle);
+    --tw-prose-bullets: var(--hairline-strong);
+    --tw-prose-hr: var(--hairline);
+    --tw-prose-quotes: var(--ink);
+    --tw-prose-quote-borders: var(--accent);
+    --tw-prose-captions: var(--ink-subtle);
+    --tw-prose-code: var(--ink);
+    --tw-prose-pre-code: var(--ink);
+    --tw-prose-pre-bg: var(--surface-sunken);
+    --tw-prose-th-borders: var(--hairline-strong);
+    --tw-prose-td-borders: var(--hairline);
+  }
+
+  .prose-devlink :where(code):not(:where(pre code)) {
+    background-color: var(--surface-sunken);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-xs);
+    padding: 0.125em 0.375em;
+    font-weight: 500;
+    font-size: 0.875em;
+  }
+  .prose-devlink :where(code):not(:where(pre code))::before,
+  .prose-devlink :where(code):not(:where(pre code))::after {
+    content: none;
+  }
+
+  .prose-devlink :where(pre) {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.7;
+  }
+
+  .prose-devlink :where(a) {
+    text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
+    text-underline-offset: 3px;
+    font-weight: 500;
+  }
+  .prose-devlink :where(a):hover {
+    text-decoration-color: var(--accent);
+  }
+
+  .prose-devlink :where(table) {
+    font-size: 0.875rem;
+    display: block;
+    overflow-x: auto;
+  }
+
+  .prose-devlink :where(blockquote) {
+    font-style: normal;
+    border-left-width: 3px;
+    padding-left: 1.125rem;
+  }
+
+  /* highlight.js — a compact token palette that reads in both themes. */
+  .hljs-comment,
+  .hljs-quote {
+    color: var(--ink-subtle);
+    font-style: italic;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-doctag,
+  .hljs-name {
+    color: var(--accent);
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition,
+  .hljs-attribute {
+    color: var(--positive);
+  }
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-variable,
+  .hljs-template-variable {
+    color: var(--hot);
+  }
+  .hljs-title,
+  .hljs-section,
+  .hljs-title.function_,
+  .hljs-title.class_ {
+    color: var(--color-brand-400);
+    font-weight: 600;
+  }
+  .hljs-built_in,
+  .hljs-type {
+    color: var(--color-mint-500);
+  }
+  .hljs-deletion {
+    color: var(--negative);
+  }
+  .hljs-emphasis {
+    font-style: italic;
+  }
+  .hljs-strong {
+    font-weight: 700;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Overlay motion
+   Radix drives `data-state`; these two utilities are all the popover, dropdown,
+   dialog and tooltip need — no animation plugin, no extra dependency.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility pop-in {
+  transform-origin: var(--radix-popper-transform-origin, center);
+  &[data-state='open'],
+  &[data-state='delayed-open'] {
+    animation: pop-in 0.16s var(--ease-out-expo);
+  }
+  &[data-state='closed'] {
+    animation: pop-out 0.12s ease-in;
+  }
+}
+
+@utility overlay-in {
+  &[data-state='open'] {
+    animation: overlay-in 0.16s ease-out;
+  }
+  &[data-state='closed'] {
+    animation: overlay-in 0.12s ease-in reverse;
+  }
+}
