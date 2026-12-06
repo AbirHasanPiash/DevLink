@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * `pnpm setup` — one command from a fresh clone to a running, seeded DevLink.
+ * `pnpm run setup` — one command from a fresh clone to a running, seeded DevLink.
+ * Keep the `run`: plain `pnpm setup` is pnpm's own built-in and never reaches this script.
  *
  * Everything here is idempotent: existing .env files are never overwritten,
  * migrations are only applied if they are pending, and the seed truncates
@@ -119,7 +120,7 @@ async function main() {
     log.info('starting the devlink-postgres container...');
     const started = run('docker', ['compose', 'up', '-d', 'db']);
     if (started.status !== 0) {
-      log.fail('docker compose failed — start PostgreSQL yourself, then re-run `pnpm setup`');
+      log.fail('docker compose failed — start PostgreSQL yourself, then re-run `pnpm run setup`');
       process.exit(1);
     }
     if (!(await waitForDatabase(port))) {

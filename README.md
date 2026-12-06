@@ -41,12 +41,16 @@ a plain indexed `ORDER BY` rather than an aggregation over the whole reactions t
 
 ```bash
 pnpm install     # install the workspace
-pnpm setup       # create .env files, start PostgreSQL, migrate, seed
+pnpm run setup   # create .env files, start PostgreSQL, migrate, seed
 pnpm dev         # run the API and the web app together
 ```
 
-That is the whole thing. `pnpm setup` is idempotent — it never overwrites an existing `.env`,
+That is the whole thing. `pnpm run setup` is idempotent — it never overwrites an existing `.env`,
 it generates real JWT secrets on first run, and it waits for PostgreSQL before migrating.
+
+> **Why `run`?** Plain `pnpm setup` is pnpm's own built-in command (it configures pnpm itself),
+> and pnpm runs built-ins ahead of `package.json` scripts with the same name, so it never reaches
+> this script. It prints "No changes to the environment were made" and creates nothing.
 
 |                                |                                                                                                    |
 | ------------------------------ | -------------------------------------------------------------------------------------------------- |
@@ -71,7 +75,7 @@ The sign-in page has a one-click **Sign in as Ada** button outside production.
 
 ### Not using Docker?
 
-Point `DATABASE_URL` in `apps/api/.env` at any PostgreSQL 14+ server and run `pnpm setup`
+Point `DATABASE_URL` in `apps/api/.env` at any PostgreSQL 14+ server and run `pnpm run setup`
 again. Nothing else changes.
 
 > **Why port 5433?** The compose file maps PostgreSQL to `5433` on the host so DevLink never
@@ -336,7 +340,7 @@ genuinely useful, so it uses `page`/`limit`.
 
 ## Environment variables
 
-Names only — **never commit real values**. `pnpm setup` creates all three files from the
+Names only — **never commit real values**. `pnpm run setup` creates all three files from the
 `.env.example` templates and generates real JWT secrets.
 
 ### `apps/api/.env`
@@ -418,7 +422,7 @@ touches your development data) and covers what unit tests deliberately cannot:
 | --------------------------------------- | ----------------------------------------------------- |
 | `pnpm dev`                              | API and web app together, both watching               |
 | `pnpm build`                            | Production build of contracts, API and web            |
-| `pnpm setup`                            | Env files, database, migrations, seed — idempotent    |
+| `pnpm run setup`                        | Env files, database, migrations, seed — idempotent    |
 | `pnpm db:up` / `db:down`                | Start / stop the PostgreSQL container                 |
 | `pnpm db:migrate`                       | Create and apply a migration                          |
 | `pnpm db:reset`                         | Drop, re-migrate and re-seed                          |
